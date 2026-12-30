@@ -1,0 +1,145 @@
+{
+  "name": "arielo",
+  "productName": "Arielo",
+  "version": "2.1.0",
+  "description": "Live monitoring for Pro DJ Link and TCNet players, with track structure and LTC / Art-Net timecode",
+  "author": "Télio Tortay",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/TelioTortay/Arielo",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TelioTortay/Arielo.git"
+  },
+  "bugs": "https://github.com/TelioTortay/Arielo/issues",
+  "private": true,
+  "main": "dist/main/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "start": "node scripts/build.mjs && electron .",
+    "headless": "node scripts/build.mjs && node dist/main/headless.js",
+    "test": "node scripts/build.mjs && node dist/tools/selftest.js",
+    "stress": "node scripts/build.mjs && node --expose-gc dist/tools/stress.js",
+    "dist:mac": "node scripts/build.mjs && node scripts/fetch-natives.mjs darwin arm64 && node scripts/pack-mac.mjs",
+    "dist:mac:dmg": "node scripts/build.mjs && electron-builder --mac --publish never",
+    "dist:win": "node scripts/build.mjs && electron-builder --win --publish never"
+  },
+  "dependencies": {
+    "onnxruntime-node": "^1.31.1",
+    "preact": "^11.3.0",
+    "ws": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/ws": "^8.18.2",
+    "adm-zip": "^0.6.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
+  },
+  "optionalDependencies": {
+    "audify": "^1.10.1"
+  },
+  "allowScripts": {
+    "audify@1.10.1": true,
+    "esbuild@0.28.2": true,
+    "electron@45.6.1": true
+  },
+  "build": {
+    "appId": "fr.arielo.app",
+    "productName": "Arielo",
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "publish": null,
+    "mac": {
+      "category": "public.app-category.music",
+      "icon": "build/icon.icns",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "files": [
+        "dist/**",
+        "!dist/bench/**",
+        "!dist/tools/**",
+        "!dist/main/headless.js",
+        "!**/*.map",
+        "package.json",
+        "LICENSE",
+        "THIRD_PARTY_LICENSES.md",
+        "licenses/**",
+        "!node_modules/!(audify|bindings|file-uri-to-path|onnxruntime-node|onnxruntime-common)/**",
+        "!node_modules/audify/{src,vendor}/**",
+        "!node_modules/audify/{CMakeLists.txt,tsconfig.json,.gitmodules}",
+        "!node_modules/file-uri-to-path/{test/**,History.md}",
+        "!node_modules/onnxruntime-node/{script,lib,node_modules}/**",
+        "!node_modules/onnxruntime-common/{lib,dist/esm}/**",
+        "!node_modules/audify/build/Release/{libopus.dylib,libopus.0.10.1.dylib,librtaudio.dylib,librtaudio.8.0.0.dylib}",
+        "!node_modules/onnxruntime-node/bin/napi-v6/{linux,win32,darwin/x64}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/darwin/arm64/libonnxruntime.1.31.1.dylib"
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Arielo listens to the players (Pro DJ Link, TCNet), sends Art-Net timecode and serves its web page on the local network.",
+        "NSMicrophoneUsageDescription": "Arielo does not record any audio. macOS may ask when Arielo lists the audio interfaces for its LTC output."
+      }
+    },
+    "dmg": {
+      "title": "Arielo ${version}"
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "files": [
+        "dist/**",
+        "!dist/bench/**",
+        "!dist/tools/**",
+        "!dist/main/headless.js",
+        "!**/*.map",
+        "package.json",
+        "LICENSE",
+        "THIRD_PARTY_LICENSES.md",
+        "licenses/**",
+        "!node_modules/!(audify|bindings|file-uri-to-path|onnxruntime-node|onnxruntime-common)/**",
+        "!node_modules/audify/{src,vendor}/**",
+        "!node_modules/audify/{CMakeLists.txt,tsconfig.json,.gitmodules}",
+        "!node_modules/file-uri-to-path/{test/**,History.md}",
+        "!node_modules/onnxruntime-node/{script,lib,node_modules}/**",
+        "!node_modules/onnxruntime-common/{lib,dist/esm}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/{linux,darwin,win32/arm64}/**",
+        "!node_modules/onnxruntime-node/bin/napi-v6/win32/x64/{DirectML,dxcompiler}.dll"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Arielo"
+    },
+    "afterPack": "scripts/after-pack.cjs"
+  }
+}
