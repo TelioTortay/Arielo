@@ -6,7 +6,7 @@
 
 **Voir venir le prochain drop, et envoyer un timecode qui suit les platines.**
 
-[![CI](https://github.com/TelioTortay/Arielo/actions/workflows/ci.yml/badge.svg)](https://github.com/TelioTortay/Arielo/actions/workflows/ci.yml)
+[![Dernière version](https://img.shields.io/github/v/release/TelioTortay/Arielo?label=version&color=5b45f5)](https://github.com/TelioTortay/Arielo/releases/latest)
 [![Licence : GPL v3](https://img.shields.io/badge/licence-GPL_v3-5b45f5)](../LICENSE)
 
 macOS (Apple Silicon) et Windows · en français et en anglais

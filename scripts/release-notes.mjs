@@ -22,5 +22,5 @@ const install = `
 **Install**
 - **Mac (Apple Silicon, macOS 13 or later)**: open the \`.dmg\` and drag Arielo to Applications.
 - **Windows (64-bit)**: run \`Arielo-${version}-win-x64.exe\`. The installer isn't signed, so SmartScreen may show a warning: "More info", then "Run anyway".
-- Your settings and shows are kept when you update.`;
+- Your settings, library and corrections are kept when you update.`;
 process.stdout.write(body + install + '\n');

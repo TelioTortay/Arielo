@@ -40,6 +40,8 @@ for (const [from, to] of [['LICENSE', 'LICENSE.electron.txt'], ['LICENSES.chromi
   if (!e) throw new Error(`${from} absent de l'archive d'Electron`);
   e.entryName = RES + to;
 }
+// numéro de version d'Electron, à côté de l'app : il apparaîtrait dans la fenêtre du .dmg
+zip.deleteEntry('version');
 
 // renommage de l'app, sans l'application par défaut d'Electron
 for (const e of zip.getEntries()) {
@@ -71,6 +73,8 @@ for (const h of HELPERS) {
     const re = new RegExp(`(<key>${key}</key>\\s*<string>)[^<]*(</string>)`);
     if (re.test(p)) p = p.replace(re, `$1${value}$2`);
   };
+  // Electron ne déclare pas l'exécutable de ses apps auxiliaires : on l'ajoute, pour une signature complète
+  if (!p.includes('<key>CFBundleExecutable</key>')) p = p.replace('<dict>', '<dict>\n\t<key>CFBundleExecutable</key>\n\t<string></string>');
   set('CFBundleExecutable', `Arielo Helper${h}`);
   set('CFBundleName', `Arielo Helper${h}`);
   set('CFBundleDisplayName', `Arielo Helper${h}`);
@@ -166,6 +170,10 @@ if (!fs.existsSync(audify)) throw new Error('audify : binaire macOS absent (node
 for (const f of NATIVES.darwin) add(`${RES}app/${f}`, f.startsWith(AUDIFY) ? path.join(audify, f.slice(AUDIFY.length)) : path.resolve(f));
 
 // rien d'autre que l'app, et rien ne manque : sinon on n'écrit pas l'archive
+{
+  const beside = zip.getEntries().map((e) => e.entryName).filter((n) => !n.startsWith(APP));
+  if (beside.length) throw new Error(`fichiers inattendus à côté de Arielo.app : ${beside.join(', ')}`);
+}
 checkAppContent(zip.getEntries().filter((e) => !e.isDirectory && e.entryName.startsWith(`${RES}app/`)).map((e) => e.entryName.slice(`${RES}app/`.length)), 'darwin');
 
 {

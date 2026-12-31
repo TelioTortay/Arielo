@@ -6,3 +6,6 @@
 *.jpg binary
 *.webp binary
 *.woff2 binary
+*.tiff binary
+*.bmp binary
+DS_Store binary

@@ -1,7 +1,7 @@
 {
   "name": "arielo",
   "productName": "Arielo",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Live monitoring for Pro DJ Link and TCNet players, with track structure and LTC / Art-Net timecode",
   "author": "Télio Tortay",
   "license": "GPL-3.0-only",
@@ -138,7 +138,15 @@
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "shortcutName": "Arielo"
+      "shortcutName": "Arielo",
+      "createDesktopShortcut": false,
+      "include": "build/installer.nsh",
+      "installerSidebar": "build/nsis/sidebar.bmp",
+      "installerHeader": "build/nsis/header.bmp",
+      "installerLanguages": [
+        "en_US",
+        "fr_FR"
+      ]
     },
     "afterPack": "scripts/after-pack.cjs"
   }

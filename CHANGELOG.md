@@ -1,9 +1,11 @@
 # Journal des versions
 
-## Prochaine version
+## 2.2.0 — 31 décembre 2026
 
 - **Arielo devient un logiciel libre**, sous licence GPL v3, publié sur GitHub. Les licences des composants sont livrées avec l'app.
 - **Mac** : l'app est signée et notarisée par Apple. « Installer Arielo.command » n'est plus nécessaire et disparaît du zip.
+- **Mac** : la fenêtre du `.dmg` a son propre fond.
+- **Windows** : l'installeur a son propre habillage, à l'installation comme à la désinstallation. L'icône sur le Bureau est au choix, à la fin ; une mise à jour garde ce choix.
 - **Windows : choix du pilote audio** pour le LTC, dans Réglages > Timecode : ASIO, WASAPI ou DirectSound. Avant, Arielo prenait ASIO dès qu'une carte en avait un, et cachait les autres cartes.
 - **Windows : liste des cartes son juste** quand le LTC sort en ASIO. Elle pouvait afficher d'autres cartes à la place.
 - **App plus légère** : les copies en double des bibliothèques et les modules de calcul sur carte graphique, inutilisés, ne sont plus embarqués.

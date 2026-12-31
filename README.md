@@ -6,7 +6,7 @@
 
 **See what the DJ is about to play, and send timecode that follows the decks.**
 
-[![CI](https://github.com/TelioTortay/Arielo/actions/workflows/ci.yml/badge.svg)](https://github.com/TelioTortay/Arielo/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/TelioTortay/Arielo?label=release&color=5b45f5)](https://github.com/TelioTortay/Arielo/releases/latest)
 [![License: GPL v3](https://img.shields.io/badge/license-GPL_v3-5b45f5)](LICENSE)
 
 macOS (Apple Silicon) and Windows · English and French
