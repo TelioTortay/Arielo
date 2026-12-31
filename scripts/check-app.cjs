@@ -1,9 +1,13 @@
-// Essai des modules natifs d'une app construite, tels qu'ils sont livrés (à lancer avec Node, sur le système visé) :
-//   node scripts/check-app.cjs release/win-unpacked/resources/app
-//   node scripts/check-app.cjs release/mac-arm64/Arielo.app/Contents/Resources/app
+// Essai des modules natifs d'une app construite, tels qu'ils sont livrés (à lancer sur le système visé) :
+//   npx electron scripts/check-app.cjs release/win-unpacked/resources/app
+//   npx electron scripts/check-app.cjs release/mac-arm64/Arielo.app/Contents/Resources/app
+//   npx electron scripts/check-app.cjs .          (modules de node_modules)
+// Dans Electron, comme l'app, et pas dans Node : sous Windows sans carte son, RtAudio y plante en fermant WASAPI (il
+// éteint COM avant de libérer un objet qui en dépend). Electron, lui, garde COM ouvert.
 // audify doit se charger et lister les interfaces audio (il peut n'y en avoir aucune) ; ONNX Runtime doit faire un
 // calcul, sur un modèle minuscule écrit ici : une seule opération, y = x + x.
 const path = require('node:path');
+const { app: electron } = require('electron');
 
 const app = path.resolve(process.argv[2] ?? '.');
 const load = (m) => require(path.join(app, 'node_modules', m));
@@ -18,7 +22,7 @@ const node = Buffer.concat([str(1, 'x'), str(1, 'x'), str(2, 'y'), str(4, 'Add')
 const graph = Buffer.concat([len(1, node), str(2, 'essai'), len(11, value('x')), len(12, value('y'))]);
 const model = Buffer.concat([int(1, 8), len(7, graph), len(8, int(2, 13))]);
 
-(async () => {
+electron.whenReady().then(async () => {
   const { RtAudio } = load('audify');
   console.log(`audify : ${new RtAudio().getDevices().length} interface(s) audio`);
   // Windows : les trois pilotes proposés dans les réglages (codes RtAudioApi, voir src/engine/timecode/audio.ts)
@@ -32,7 +36,8 @@ const model = Buffer.concat([int(1, 8), len(7, graph), len(8, int(2, 13))]);
   const { y } = await session.run({ x: new ort.Tensor('float32', Float32Array.of(1.5, -4), [2]) });
   if (y.data[0] !== 3 || y.data[1] !== -8) throw new Error(`résultat inattendu : ${y.data}`);
   console.log('ONNX Runtime : calcul juste');
-})().catch((e) => {
+  electron.exit(0);
+}).catch((e) => {
   console.error(e);
-  process.exit(1);
+  electron.exit(1);
 });
