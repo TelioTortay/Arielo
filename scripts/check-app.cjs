@@ -1,6 +1,7 @@
 // Essai des modules natifs d'une app construite, tels qu'ils sont livrés (à lancer sur le système visé) :
 //   npx electron scripts/check-app.cjs release/win-unpacked/resources/app
 //   npx electron scripts/check-app.cjs release/mac-arm64/Arielo.app/Contents/Resources/app
+//   npx electron scripts/check-app.cjs release/linux-unpacked/resources/app
 //   npx electron scripts/check-app.cjs .          (modules de node_modules)
 // Dans Electron, comme l'app, et pas dans Node : sous Windows sans carte son, RtAudio y plante en fermant WASAPI (il
 // éteint COM avant de libérer un objet qui en dépend). Electron, lui, garde COM ouvert.

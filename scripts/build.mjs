@@ -1,6 +1,10 @@
 // Build Arielo : moteur (Node/Electron) + interface web, via esbuild.
 import { build } from 'esbuild';
 import { cpSync, existsSync, mkdirSync } from 'node:fs';
+import { AUDIFY, patchAudify } from './patch-audify.cjs';
+
+// audio module: fix needed with Electron on Linux
+if (process.platform === 'linux' && existsSync(AUDIFY) && patchAudify(AUDIFY)) console.log('audify: memory release patched');
 
 const watch = process.argv.includes('--watch');
 
@@ -16,6 +20,7 @@ await build({
     'main/beatthis-worker': 'src/engine/analysis/beatthisWorker.ts',
     'tools/selftest': 'src/tools/selftest.ts',
     'tools/stress': 'src/tools/stress.ts',
+    'tools/linux-e2e': 'src/tools/linux-e2e.ts',
   },
   outdir: 'dist',
   platform: 'node',

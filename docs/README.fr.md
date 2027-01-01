@@ -9,7 +9,7 @@
 [![Dernière version](https://img.shields.io/github/v/release/TelioTortay/Arielo?label=version&color=5b45f5)](https://github.com/TelioTortay/Arielo/releases/latest)
 [![Licence : GPL v3](https://img.shields.io/badge/licence-GPL_v3-5b45f5)](../LICENSE)
 
-macOS (Apple Silicon) et Windows · en français et en anglais
+macOS (Apple Silicon), Windows et Linux · en français et en anglais
 
 [Télécharger](https://github.com/TelioTortay/Arielo/releases) · [English](../README.md) · [Signaler un problème](https://github.com/TelioTortay/Arielo/issues)
 
@@ -40,7 +40,7 @@ On branche son ordinateur sur le switch des platines. Arielo affiche chaque deck
 
 - Un timecode par deck, et un autre qui suit le master.
 - En **LTC**, sur une carte son multicanal, avec un canal par deck. En **Art-Net Timecode**. Ou les deux.
-- Sous Windows, au choix : ASIO, WASAPI ou DirectSound.
+- Sous Windows, au choix : ASIO, WASAPI ou DirectSound. Sous Linux : PipeWire (ou PulseAudio, en stéréo) ou ALSA.
 - 24, 25, 29,97 drop-frame et 30 i/s.
 - Chaque deck a son offset, et chaque morceau peut avoir le sien : un titre retombe toujours au même endroit de la conduite.
 
@@ -62,6 +62,11 @@ Les versions prêtes à l'emploi sont sur la [page des releases](https://github.
 
 - **Mac** : Apple Silicon, macOS 13 ou plus récent. Ouvrez le `.dmg` et glissez Arielo dans Applications. Acceptez l'accès au réseau local quand macOS le demande, sinon Arielo ne verra pas les platines.
 - **Windows** : version 64 bits. Lancez l'installateur. Il n'est pas encore signé, donc SmartScreen peut afficher un avertissement : cliquez sur « Informations complémentaires », puis « Exécuter quand même ». Dans le pare-feu, autorisez aussi Arielo sur les réseaux publics : c'est ainsi que Windows classe un câble branché sur une platine.
+- **Linux** : 64 bits, avec le paquet qui convient à votre distribution.
+  - Flatpak, partout où [Flathub](https://flathub.org/fr/setup) est configuré (Bazzite, SteamOS, Silverblue…) : `flatpak install --user ./Arielo-*.flatpak`
+  - Debian 13, Ubuntu 24.04 ou plus récent : `sudo apt install ./Arielo-*.deb`
+  - Fedora : `sudo dnf install ./Arielo-*.rpm`
+  - Sans rien installer : rendez l'`.AppImage` exécutable et lancez-la.
 
 Si la page est vide, la première version publique n'est pas encore sortie. En attendant, on peut [lancer Arielo depuis les sources](#lancer-arielo-depuis-les-sources).
 
@@ -70,6 +75,13 @@ Si la page est vide, la première version publique n'est pas encore sortie. En a
 Laissez la carte réseau en DHCP, puis reliez l'ordinateur aux platines par une liaison directe ou dans un VLAN séparé. Ouvrez Arielo et choisissez **Pro DJ Link** dans la barre du haut : les decks apparaissent tout seuls.
 
 Arielo prend le numéro 7 sur le réseau, et laisse les numéros 1 à 6 aux platines. TCNet fonctionne aussi, avec le PRO DJ LINK Bridge.
+
+### Sous Linux
+
+- **Câble direct vers une platine** : beaucoup de distributions ne donnent pas d'adresse toutes seules à l'ordinateur. Si Arielo ne propose pas l'interface du câble, passez cette connexion en « Lien-local uniquement » (IPv4) dans vos réglages réseau, ou lancez `nmcli connection modify "<connexion>" ipv4.method link-local`, puis rebranchez le câble. Pour revenir au DHCP : `ipv4.method auto`.
+- **Pare-feu** : laissez entrer les ports UDP 50000 à 50002 (Pro DJ Link), 60000, 60001 et 65023 (TCNet), et le port TCP 4280 pour la page de l'équipe. Fedora Workstation et Bazzite le font déjà.
+- **Deux interfaces sur le même réseau** que les platines : Linux en choisit une, pas forcément la bonne. Coupez l'autre.
+- **LTC** : le pilote « PipeWire / PulseAudio (partagé) » propose toutes les sorties du système, et ne mélange jamais les canaux. Il lui faut `pipewire-alsa` et `pw-dump`, que les paquets amènent avec eux ; sans eux, Arielo passe par PulseAudio, en stéréo seulement. Le pilote « ALSA (direct) » prend l'interface pour Arielo seul. Si elle n'est pas dans la liste, ou si elle est « utilisée par un autre logiciel », c'est le serveur de son du système qui la tient : désactivez le profil de cette interface dans vos réglages audio.
 
 ## Lancer Arielo depuis les sources
 
@@ -89,6 +101,7 @@ npm start
 | `npm run typecheck` | Vérifie les types |
 | `npm run headless` | Tourne sans fenêtre : ouvrez <http://127.0.0.1:4280> dans un navigateur |
 | `npm run dist:win` | Construit l'installateur Windows |
+| `npm run dist:linux` | Construit le `.deb`, le `.rpm`, le `.flatpak` et l'`.AppImage` (il faut `rpmbuild`, `flatpak-builder` et le dépôt Flathub) |
 | `npm run dist:mac:dmg` | Construit l'app Mac, sans notarisation |
 
 Arielo est écrit en TypeScript, avec Electron et Preact. Le moteur dialogue avec les platines et fabrique le timecode ; l'interface est une page web, la même que sur votre téléphone.

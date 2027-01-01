@@ -1,7 +1,8 @@
 // Sortie audio multicanal (RtAudio via le module natif "audify", optionnel).
 
-import { AUDIO_APIS, type AudioApi, type AudioDevice } from '../../shared/types';
+import { AUDIO_APIS, LINUX_AUDIO_APIS, type AudioApi, type AudioDevice, type AxisConfig, type LinuxAudioApi } from '../../shared/types';
 import { deviceName } from './audioNames';
+import { LinuxOutput, listLinuxDevices, refreshLinuxDevices } from './linuxOutput';
 import { msg, MsgError, type Msg } from '../../shared/i18n/messages';
 
 type Audify = typeof import('audify');
@@ -25,14 +26,14 @@ export function audioAvailable(): { ok: true } | { ok: false; message: Msg } {
   return audify ? { ok: true } : { ok: false, message: msg('audio.missing', { detail: loadError }) };
 }
 
-/** Pilotes proposés dans les réglages : sous Windows seulement (macOS n'a que CoreAudio). */
-export function audioApis(platform: string = process.platform): AudioApi[] {
-  return platform === 'win32' ? [...AUDIO_APIS] : [];
+/** Drivers offered in the settings: on Windows and Linux (macOS only has CoreAudio). */
+export function audioApis(platform: string = process.platform): (AudioApi | LinuxAudioApi)[] {
+  return platform === 'win32' ? [...AUDIO_APIS] : platform === 'linux' ? [...LINUX_AUDIO_APIS] : [];
 }
 
 /** Code RtAudio du pilote ; hors de Windows, toujours celui du système (réglages venus d'un autre poste). */
-export function apiCode(api: AudioApi, platform: string = process.platform): number {
-  return platform === 'win32' ? API_CODES[api] : API_CODES.auto;
+export function apiCode(api: AudioApi | LinuxAudioApi, platform: string = process.platform): number {
+  return platform === 'win32' && api in API_CODES ? API_CODES[api as AudioApi] : API_CODES.auto;
 }
 
 const open = (api: AudioApi) => new audify!.RtAudio(apiCode(api) as never);
@@ -58,6 +59,29 @@ export function listAudioDevices(api: AudioApi): AudioDevice[] {
   } catch {
     return [];
   }
+}
+
+type Ltc = AxisConfig['timecode']['ltc'];
+export const LINUX = process.platform === 'linux';
+
+/** Linux: the list of interfaces is read by another program, hence ahead of time. Nothing to do elsewhere. */
+export const refreshAudioDevices = (ltc: Ltc): Promise<void> => refreshLinuxDevices(ltc.linuxApi);
+
+/** Interfaces of the driver chosen in the settings. */
+export function audioDevices(ltc: Ltc): AudioDevice[] {
+  if (!LINUX) return listAudioDevices(ltc.api);
+  if (!audify) return [];
+  try {
+    return listLinuxDevices(audify, ltc.linuxApi);
+  } catch {
+    return [];
+  }
+}
+
+/** Linux: output to the interface chosen in the settings. */
+export function linuxOutput(ltc: Ltc, channels: number, render: ConstructorParameters<typeof LinuxOutput>[5], clock: () => number): LinuxOutput {
+  if (!audify) throw new MsgError(msg('audio.missing', { detail: loadError }));
+  return new LinuxOutput(audify, ltc.linuxApi, ltc.linuxDevice!, channels, ltc.sampleRate, render, clock);
 }
 
 /**

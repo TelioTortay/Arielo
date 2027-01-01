@@ -5,6 +5,7 @@ import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, shell, type MenuIt
 import fs from 'node:fs';
 import path from 'node:path';
 import { AxisEngine } from '../engine/engine';
+import { audioStuck } from '../engine/timecode/linuxOutput';
 import { detectLang, DICTS, isLang, type Lang } from '../shared/i18n';
 
 let engine: AxisEngine | null = null;
@@ -141,9 +142,9 @@ app.whenReady().then(async () => {
     backgroundColor: '#050507',
     title: APP_NAME,
     // pas de barre de titre : les boutons de fenêtre sont intégrés à la barre du haut d'Arielo (48 px)
-    //  - Windows : boutons natifs (réduire, agrandir, fermer) dessinés par le système à droite ;
+    //  - Windows, Linux : boutons natifs (réduire, agrandir, fermer) dessinés par le système à droite ;
     //  - macOS : pastilles natives à gauche, centrées dans la barre.
-    ...(process.platform === 'win32'
+    ...(process.platform === 'win32' || process.platform === 'linux'
       ? { titleBarStyle: 'hidden' as const, titleBarOverlay: { color: '#050507', symbolColor: '#c9c9d1', height: 48 } }
       : process.platform === 'darwin'
         ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 16, y: 17 } }
@@ -173,9 +174,14 @@ app.whenReady().then(async () => {
     return { action: 'deny' };
   });
   await win.loadURL(`http://127.0.0.1:${engine.cfg.network.webPort}/`);
+  // ARIELO_QUIT_AFTER (ms): tests only, closes the window as a user would (src/tools/linux-e2e.ts)
+  const quitAfter = Number(process.env.ARIELO_QUIT_AFTER);
+  if (quitAfter > 0) setTimeout(() => win.close(), quitAfter);
 });
 
 app.on('window-all-closed', async () => {
   await engine?.stop();
+  // Linux: everything is stopped and saved, but a stuck audio stream would keep the process open, without a window
+  if (audioStuck()) process.kill(process.pid, 'SIGKILL');
   app.quit();
 });

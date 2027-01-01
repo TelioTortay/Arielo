@@ -18,7 +18,9 @@ import { readDeviceSqlString } from '../engine/media/pdb';
 import { DEMO_TRACKS, synthTrack } from '../engine/sources/simulator';
 import { buildArtTimecode } from '../engine/timecode/artnet';
 import { LtcGenerator } from '../engine/timecode/ltc';
+import { decodeLtc } from './ltcDecode';
 import { apiCode, audioApis } from '../engine/timecode/audio';
+import { alsaChannelMap, alsaNames, parseAlsa, parsePwDump, PlayoutClock, pwStreamProps, StreamWatch } from '../engine/timecode/linux';
 import { ConfigStore } from '../engine/config';
 import { dbPlayerNumbers } from '../engine/media/dbserver';
 import { sameTrack } from '../engine/media/library';
@@ -71,35 +73,6 @@ test('offset TC : saisie courte complétée (1:0:0:0, 1, 1:30 -> 01:00:00:00…)
 });
 
 console.log('LTC');
-/** Décodeur biphase minimal : renvoie les timecodes trouvés dans le signal. */
-function decodeLtc(sig: Float32Array, sr: number, fps: FrameRate): Timecode[] {
-  const bitLen = sr / ((fps === 29.97 ? 30000 / 1001 : fps) * 80);
-  const bits: number[] = [];
-  let last = 0, pendingShort = false;
-  for (let i = 1; i < sig.length; i++) {
-    if ((sig[i - 1] < 0) === (sig[i] < 0)) continue;
-    const d = i - last;
-    last = i;
-    if (d > bitLen * 0.75) {
-      bits.push(0);
-      pendingShort = false;
-    } else if (d > bitLen * 0.25) {
-      if (pendingShort) {
-        bits.push(1);
-        pendingShort = false;
-      } else pendingShort = true;
-    }
-  }
-  const sync = [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1];
-  const out: Timecode[] = [];
-  for (let i = 80; i + 16 <= bits.length; i++) {
-    if (!sync.every((b, k) => bits[i - 16 + k] === b)) continue;
-    const f = bits.slice(i - 80, i - 16);
-    const v = (s: number, n: number) => f.slice(s, s + n).reduce((a, b, k) => a + (b << k), 0);
-    out.push({ f: v(0, 4) + 10 * v(8, 2), s: v(16, 4) + 10 * v(24, 3), m: v(32, 4) + 10 * v(40, 3), h: v(48, 4) + 10 * v(56, 2) });
-  }
-  return out;
-}
 for (const fps of [24, 25, 29.97, 30] as FrameRate[]) {
   test(`encodage/décodage LTC @ ${fps}`, () => {
     const sr = 48000;
@@ -268,7 +241,84 @@ console.log('Pilote audio du LTC');
     assert.deepEqual(audioApis('win32').map((a) => apiCode(a, 'win32')), [0, 6, 7, 8]);
     assert.equal(apiCode('asio', 'darwin'), 0);
   });
+  test('Linux: drivers offered, interface kept by name, apart from the Mac and Windows settings', () => {
+    assert.deepEqual(audioApis('linux'), ['system', 'alsa']);
+    assert.deepEqual([ltc().linuxApi, ltc().linuxDevice], ['system', null]);
+    change({ deviceId: 7, linuxDevice: 'Table Pro' });
+    change({ levelDb: -9 });
+    assert.deepEqual([ltc().deviceId, ltc().linuxDevice], [7, 'Table Pro']);
+    change({ linuxApi: 'alsa' });
+    assert.deepEqual([ltc().linuxApi, ltc().linuxDevice, ltc().deviceId], ['alsa', null, 7]);
+    change({ linuxApi: 'jack', linuxDevice: 12 });
+    assert.deepEqual([ltc().linuxApi, ltc().linuxDevice], ['system', null]);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
+}
+console.log('Linux audio');
+{
+  const node = (cls: string, name: string, desc: string, channels: number | undefined, position: unknown) => ({
+    type: 'PipeWire:Interface:Node',
+    info: { props: { 'media.class': cls, 'node.name': name, 'node.description': desc, 'audio.channels': channels, 'audio.position': position } },
+  });
+  const nodes = parsePwDump(
+    JSON.stringify([
+      { type: 'PipeWire:Interface:Core', info: { props: {} } },
+      node('Audio/Sink', 'mixer.a', 'Mixer Music', 2, '[ FL, FR ]'),
+      node('Audio/Sink/Internal', 'mixer.hw', 'Mixer', 10, '[AUX0,AUX1]'),
+      node('Audio/Sink', 'hdmi.1', 'HDMI', 2, 'FL,FR'),
+      node('Audio/Sink', 'hdmi.2', 'HDMI', 2, ['FL', 'FR']),
+      node('Audio/Source', 'mic', 'HDMI', undefined, undefined),
+      node('Audio/Sink', 'pro', 'Pro', 4, undefined),
+      { type: 'PipeWire:Interface:Metadata', props: { 'metadata.name': 'default' }, metadata: [{ key: 'default.audio.sink', value: { name: 'mixer.a' } }] },
+    ]),
+  );
+  test('PipeWire: outputs and inputs, no internal nodes, namesakes told apart', () => {
+    assert.deepEqual(nodes.map((n) => `${n.name}${n.output ? '>' : '<'}${n.positions.length}`), ['Mixer Music>2', 'HDMI [hdmi.1]>2', 'HDMI [hdmi.2]>2', 'HDMI<2', 'Pro>4']);
+    assert.deepEqual(nodes.filter((n) => n.isDefault).map((n) => n.node), ['mixer.a']);
+    assert.deepEqual(nodes[4].positions, ['AUX0', 'AUX1', 'AUX2', 'AUX3']);
+  });
+  test('PipeWire: no session manager, nothing to open (it would wait forever)', () => {
+    assert.deepEqual(parsePwDump(JSON.stringify([node('Audio/Sink', 'pro', 'Pro', 4, undefined)])), []);
+  });
+  test('PipeWire: channel order of 7.1, 5.1 and side 5.1; kept without known positions', () => {
+    const map = (s: string) => alsaChannelMap(s.split(','))?.join('') ?? 'same';
+    assert.deepEqual(['FL,FR,FC,LFE,RL,RR,SL,SR', 'FL,FR,FC,LFE,RL,RR', 'FL,FR,FC,LFE,SL,SR', 'FL,FR,FC,RL,RR'].map(map), ['01452367', '014523', '014523', '01423']);
+    for (const s of ['FL,FR', 'FL,FR,SL,SR', 'FL,FR,RL,RR,FC,LFE', 'AUX0,AUX1,AUX2,AUX3,AUX4,AUX5,AUX6,AUX7', 'FL,FR,FC,LFE,AUX4,AUX5']) assert.equal(map(s), 'same');
+  });
+  test('PipeWire: no channel mixing, no fallback to another output, name escaped', () => {
+    const props = pwStreamProps('a "b"', 'LTC');
+    for (const p of ['stream.dont-remix = true', 'node.dont-fallback = true', 'target.object = "a \\"b\\""']) assert.ok(props.includes(p), p);
+  });
+  const cards = ' 0 [NVidia         ]: HDA-Intel - HDA NVidia\n                      HDA NVidia at 0xfc080000 irq 71\n 3 [II             ]: USB-Audio - Table Pro\n                      Table - Pro at usb-1\n 4 [X              ]: USB-Audio - Twin\n                      J\n 5 [X_1            ]: USB-Audio - Twin\n                      J\n';
+  const pcm = '00-03: HDMI 0 : HDMI 0 : playback 1\n03-00: USB Audio : USB Audio : playback 1 : capture 1\n03-01: USB Audio : USB Audio #1 : playback 1 : capture 1\n04-00: USB Audio : USB Audio : playback 1\n05-00: USB Audio : USB Audio : capture 1\n';
+  const pcms = parseAlsa(cards, pcm, (c, d) => c === 3 && d === 0);
+  test('ALSA: one name per device, busy ones skipped, never the wrong output', () => {
+    assert.deepEqual(pcms.map((p) => p.name), ['HDA NVidia (HDMI 0)', 'Table Pro (USB Audio)', 'Table Pro (USB Audio #1)', 'Twin (USB Audio) [X,0]', 'Twin (USB Audio) [X_1,0]']);
+    assert.deepEqual(alsaNames(pcms, ['Default ALSA Device', 'Table Pro (USB Audio)', 'Twin (USB Audio)', 'Twin (USB Audio)']), [null, 'Table Pro (USB Audio #1)', 'Twin (USB Audio) [X,0]', 'Twin (USB Audio) [X_1,0]']);
+    assert.deepEqual(alsaNames(pcms, ['Twin (USB Audio)']), [null]);
+  });
+  test('unplugged interface: impossible pace noticed, normal pace accepted', () => {
+    const w = new StreamWatch(10);
+    let t = 0;
+    for (let i = 0; i < 2000; i++) assert.ok(w.block((t += i % 50 ? 10 : 2))); // grouped callbacks included
+    let spin = 0;
+    while (spin < 5000 && w.block((t += 0.01))) spin++;
+    assert.ok(spin < 200, `${spin} blocks`);
+    assert.ok(!w.stalled(t + 100) && w.stalled(t + 3000));
+  });
+  test('LTC clock: a late thread changes nothing, a real stop of the sound is caught up once', () => {
+    const c = new PlayoutClock();
+    const ms = 512 / 48;
+    // time of each block, the thread being `late` by that much
+    const run = (from: number, to: number, late: (i: number) => number) => Array.from({ length: to - from }, (_, k) => c.next((from + k) * ms + late(from + k), ms));
+    // one delay of 40 ms every 30 blocks, caught up one block at a time
+    const busy = run(0, 1000, (i) => (i < 30 ? 0 : Math.max(0, 40 - (i % 30) * ms)));
+    for (let i = 1; i < busy.length; i++) assert.ok(Math.abs(busy[i] - busy[i - 1] - ms) < 1, `block ${i}`);
+    const stopped = run(1000, 1200, () => 200);
+    const jumps = stopped.filter((t, i) => i && Math.abs(t - stopped[i - 1] - ms) > 1);
+    assert.equal(jumps.length, 1);
+    assert.ok(Math.abs(stopped[199] - (1199 * ms + 200)) < 1);
+  });
 }
 console.log('Réseau (choix de l\'interface des platines)');
 {
@@ -496,6 +546,7 @@ test('messages du moteur : traduits dans chaque langue, cause comprise', () => {
 });
 test('messages signalés dans la barre du haut (cause comprise)', () => {
   assert.ok(isAlert(msg('prolink.muteWin', { names: 'CDJ-3000' })));
+  assert.ok(isAlert(msg('prolink.muteLinux', { names: 'CDJ-3000' })));
   assert.ok(isAlert(msg('prolink.metaFailed', { n: 1, cause: msg('nfs.mount', { status: 13 }) })));
   assert.ok(!isAlert(msg('prolink.metaFailed', { n: 1, cause: msg('db.closed') })));
   assert.ok(!isAlert(msg('sim.ready')) && !isAlert(null));

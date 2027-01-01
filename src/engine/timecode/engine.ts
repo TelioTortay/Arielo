@@ -4,7 +4,8 @@ import type { AxisConfig, DeckState, NetInterface, OutputId, TcOutputStatus } fr
 import { formatTc, framesToTc, msToFrames, parseTc, positionToTc, tcToFrames, type Timecode } from '../../shared/timecode';
 import { now, positionAt } from '../util/clock';
 import { ArtnetSender } from './artnet';
-import { AudioOutput, audioAvailable } from './audio';
+import { AudioOutput, audioAvailable, LINUX, linuxOutput, refreshAudioDevices } from './audio';
+import { isTransient, LinuxOutput } from './linuxOutput';
 import { LtcGenerator } from './ltc';
 import { msg, msgOf, type Msg } from '../../shared/i18n/messages';
 
@@ -20,18 +21,28 @@ interface Resolved {
 
 export class TimecodeEngine {
   private artnet: ArtnetSender | null = null;
-  private audio: AudioOutput | null = null;
+  private audio: AudioOutput | LinuxOutput | null = null;
+  /** Linux: watches the stream, and opens it again when it was lost. */
+  private watch: NodeJS.Timeout | null = null;
+  /** Changes at every stop: an opening still waiting for the list of interfaces is then dropped. */
+  private run = 0;
   private loop: NodeJS.Timeout | null = null;
   private lastFrame = new Map<OutputId, number>();
   artnetMessage: Msg = msg('off');
   ltcMessage: Msg = msg('off');
   ltcRunning = false;
 
-  constructor(private getConfig: () => AxisConfig, private getDecks: () => DeckState[]) {}
+  constructor(
+    private getConfig: () => AxisConfig,
+    private getDecks: () => DeckState[],
+    /** State of an output changed by itself (Linux: interface lost or back). */
+    private onChange: () => void = () => {},
+  ) {}
 
   /** (Re)démarre les sorties selon la config. */
   async apply(artnetIface: NetInterface | null): Promise<void> {
     this.stop();
+    const run = this.run;
     const cfg = this.getConfig().timecode;
 
     if (cfg.artnet.enabled) {
@@ -54,9 +65,14 @@ export class TimecodeEngine {
       const avail = audioAvailable();
       const ltcOutputs = OUTPUT_IDS.filter((id) => cfg.outputs[id]?.enabled && cfg.outputs[id].ltcChannel !== null);
       if (!avail.ok) this.ltcMessage = avail.message;
-      else if (cfg.ltc.deviceId === null) this.ltcMessage = msg('ltc.noDevice');
+      else if ((LINUX ? cfg.ltc.linuxDevice : cfg.ltc.deviceId) === null) this.ltcMessage = msg('ltc.noDevice');
       else if (!ltcOutputs.length) this.ltcMessage = msg('ltc.noOutput');
       else {
+        if (LINUX) {
+          await refreshAudioDevices(cfg.ltc);
+          if (run !== this.run) return; // settings changed in the meantime: the next call takes care of it
+          this.watch = setInterval(() => void this.watchLtc(ltcOutputs), 1000);
+        }
         try {
           this.startLtc(ltcOutputs);
           this.ltcRunning = true;
@@ -72,6 +88,9 @@ export class TimecodeEngine {
   }
 
   stop(): void {
+    this.run++;
+    if (this.watch) clearInterval(this.watch);
+    this.watch = null;
     if (this.loop) clearInterval(this.loop);
     this.loop = null;
     this.artnet?.stop();
@@ -80,6 +99,35 @@ export class TimecodeEngine {
     this.audio = null;
     this.lastFrame.clear();
   }
+
+  /** Linux: an unplugged interface is closed and reported, then opened again as soon as it is back. */
+  private async watchLtc(ids: OutputId[]): Promise<void> {
+    const before = this.ltcMessage;
+    if (this.audio instanceof LinuxOutput) {
+      if (this.audio.checkAlive()) return;
+      this.audio.stop();
+      this.audio = null;
+      this.ltcRunning = false;
+      this.ltcMessage = msg('error', { cause: msg('audio.lost') });
+    } else {
+      const cause = before.k === 'error' ? (before.a as { cause: Msg }).cause : null;
+      if (!cause || !isTransient(cause) || this.retrying) return;
+      const run = this.run;
+      this.retrying = true;
+      await refreshAudioDevices(this.getConfig().timecode.ltc).finally(() => (this.retrying = false));
+      if (run !== this.run) return;
+      try {
+        this.startLtc(ids);
+        this.ltcRunning = true;
+        this.ltcMessage = msg('ltc.running', { n: ids.length });
+      } catch (e) {
+        this.audio = null;
+        this.ltcMessage = msg('error', { cause: msgOf(e) });
+      }
+    }
+    if (JSON.stringify(before) !== JSON.stringify(this.ltcMessage)) this.onChange();
+  }
+  private retrying = false;
 
   private deckFor(id: OutputId, decks: DeckState[]): DeckState | null {
     if (id === 'master') return decks.find((d) => d.online && d.master) ?? null;
@@ -140,17 +188,11 @@ export class TimecodeEngine {
         return r.send ? r.tc : null;
       }),
     }));
-    this.audio = new AudioOutput(
-      cfg.ltc.api,
-      cfg.ltc.deviceId!,
-      channels,
-      sr,
-      (buf, ch, frames, playout) => {
-        bufferTime = playout;
-        for (const g of gens) g.gen.fill(buf, g.channel, ch, frames);
-      },
-      now,
-    );
+    const render = (buf: Float32Array, ch: number, frames: number, playout: number) => {
+      bufferTime = playout;
+      for (const g of gens) g.gen.fill(buf, g.channel, ch, frames);
+    };
+    this.audio = LINUX ? linuxOutput(cfg.ltc, channels, render, now) : new AudioOutput(cfg.ltc.api, cfg.ltc.deviceId!, channels, sr, render, now);
     this.audio.start();
   }
 

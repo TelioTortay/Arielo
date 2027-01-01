@@ -10,6 +10,7 @@ import type { ClientMessage, ServerMessage } from '../shared/types';
 import type { AxisEngine } from './engine';
 import { now } from './util/clock';
 import { findInterface, listInterfaces } from './util/netifaces';
+import { LINUX, refreshAudioDevices } from './timecode/audio';
 import { resolveDeviceNames } from './timecode/audioNames';
 import { msg, MsgError, msgOf } from '../shared/i18n/messages';
 
@@ -122,7 +123,17 @@ export class WebServer {
   async stop(): Promise<void> {
     for (const ws of this.clients.keys()) ws.terminate();
     this.clients.clear();
-    await Promise.all(this.servers.map((s) => new Promise((r) => s.close(() => r(null)))));
+    await Promise.all(
+      this.servers.map(
+        (s) =>
+          new Promise((r) => {
+            s.close(() => r(null));
+            // connections opened ahead by a browser, with no request yet: close() waits for them, up to a minute, and
+            // Arielo would stay open without a window
+            s.closeAllConnections();
+          }),
+      ),
+    );
     this.servers = [];
   }
 
@@ -142,6 +153,12 @@ export class WebServer {
   }
 
   private sendInterfaces(ws: WebSocket): void {
+    // Linux: the sound outputs are read first, without blocking the engine
+    if (LINUX) void refreshAudioDevices(this.engine.cfg.timecode.ltc).then(() => this.sendInterfaceList(ws));
+    else this.sendInterfaceList(ws);
+  }
+
+  private sendInterfaceList(ws: WebSocket): void {
     const list = this.engine.interfaces();
     this.send(ws, { t: 'interfaces', ...list });
     // noms de cartes son abîmés (macOS) : la liste repart dès que les vrais noms sont connus

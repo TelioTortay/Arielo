@@ -1,5 +1,5 @@
-// Icône d'Arielo : SVG généré ici (source unique), puis PNG / .icns (macOS) / .ico (Windows) rendus par Electron.
-//   node scripts/make-icon.mjs   ->  build/icon.svg, build/icon.png (1024), build/icon.icns, build/icon.ico
+// Icône d'Arielo : SVG généré ici (source unique), puis PNG / .icns (macOS) / .ico (Windows) / PNG de 16 à 512 px (Linux) rendus par Electron.
+//   node scripts/make-icon.mjs   ->  build/icon.svg, build/icon.png (1024), build/icon.icns, build/icon.ico, build/linux/icons/
 //
 // Dessin : carré arrondi sombre (gabarit des icônes macOS : 824 px dans 1024), waveform violette de l'app
 // (partie jouée assombrie), tête de lecture blanche au centre (l'« axe »), et la bande des sections
@@ -128,6 +128,9 @@ ICO.forEach((s, i) => {
   offset += images[i].length;
 });
 fs.writeFileSync(path.join(out, 'icon.ico'), Buffer.concat([dir, ...images]));
+// ---- Linux: one PNG per size (no 1024 px, which Flatpak refuses) ----
+fs.mkdirSync(path.join(out, 'linux', 'icons'), { recursive: true });
+for (const s of [16, 32, 48, 64, 128, 256, 512]) fs.copyFileSync(path.join(out, `icon-${s}.png`), path.join(out, 'linux', 'icons', `${s}x${s}.png`));
 fs.copyFileSync(path.join(out, 'icon-1024.png'), path.join(out, 'icon.png'));
 for (const s of [16, 24, 32, 48, 64, 128, 256, 512, 1024]) fs.rmSync(path.join(out, `icon-${s}.png`), { force: true });
-console.log('build/icon.svg, icon.png, icon.icns, icon.ico');
+console.log('build/icon.svg, icon.png, icon.icns, icon.ico, linux/icons');

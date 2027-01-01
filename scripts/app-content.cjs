@@ -1,6 +1,6 @@
 // Contenu de l'app livrée (dossier resources/app) : ce qui est permis, et ce qui est indispensable.
 //
-// Vérifié à la fin de chaque build, Windows (scripts/after-pack.cjs) comme Mac (scripts/pack-mac.mjs) : un fichier
+// Vérifié à la fin de chaque build, Windows et Linux (scripts/after-pack.cjs) comme Mac (scripts/pack-mac.mjs) : un fichier
 // inattendu (sources, notes, données, clés, autotests…) ou un module manquant arrête la construction. Un réglage de
 // electron-builder ou un filtre peut se tromper sans rien dire ; ici on regarde le résultat.
 // Un nouveau module externe (voir `external` dans scripts/build.mjs) s'ajoute ici ET dans `build.*.files` de package.json.
@@ -29,6 +29,7 @@ const ORT = 'node_modules/onnxruntime-node/bin/napi-v6/';
 const NATIVES = {
   darwin: [`${AUDIFY}audify.node`, `${AUDIFY}libopus.0.dylib`, `${AUDIFY}librtaudio.8.dylib`, `${ORT}darwin/arm64/onnxruntime_binding.node`, `${ORT}darwin/arm64/libonnxruntime.1.dylib`],
   win32: [`${AUDIFY}audify.node`, `${AUDIFY}opus.dll`, `${AUDIFY}rtaudio.dll`, `${ORT}win32/x64/onnxruntime_binding.node`, `${ORT}win32/x64/onnxruntime.dll`],
+  linux: [`${AUDIFY}audify.node`, `${AUDIFY}libopus.so.0`, `${AUDIFY}librtaudio.so.8`, `${ORT}linux/x64/onnxruntime_binding.node`, `${ORT}linux/x64/libonnxruntime.so.1`],
 };
 
 const REQUIRED = [

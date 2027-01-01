@@ -27,7 +27,7 @@ import { ProlinkSource } from './sources/prolink/source';
 import { SimulatorSource } from './sources/simulator';
 import type { DeckPatch, DeckSource } from './sources/source';
 import { TcnetSource } from './sources/tcnet';
-import { audioApis, audioAvailable, listAudioDevices } from './timecode/audio';
+import { audioApis, audioAvailable, audioDevices } from './timecode/audio';
 import { TimecodeEngine } from './timecode/engine';
 import { normalizeTc } from '../shared/timecode';
 import { now } from './util/clock';
@@ -78,7 +78,7 @@ export class AxisEngine extends EventEmitter {
       this.server.broadcast({ t: 'library', library: this.library.data });
       this.relinkLocalTwins();
     });
-    this.tc = new TimecodeEngine(() => this.config.config, () => this.deckList());
+    this.tc = new TimecodeEngine(() => this.config.config, () => this.deckList(), () => this.publishStatus());
     this.server = new WebServer(this, webRoot);
   }
 
@@ -134,7 +134,7 @@ export class AxisEngine extends EventEmitter {
     // Beat This! activé sans modèle : téléchargement
     if (!first && cfg.analysis.beatThis && !prev.analysis?.beatThis && !this.beatTracker.installed()) this.downloadBeatThis();
     this.server.broadcast({ t: 'config', config: cfg });
-    if (!first && changed((c) => c.timecode.ltc.api)) this.server.refreshInterfaces();
+    if (!first && changed((c) => [c.timecode.ltc.api, c.timecode.ltc.linuxApi])) this.server.refreshInterfaces();
     this.publishStatus();
   }
 
@@ -525,7 +525,7 @@ export class AxisEngine extends EventEmitter {
   }
 
   interfaces() {
-    return { interfaces: listInterfaces(), audioDevices: listAudioDevices(this.cfg.timecode.ltc.api), audioApis: audioApis() };
+    return { interfaces: listInterfaces(), audioDevices: audioDevices(this.cfg.timecode.ltc), audioApis: audioApis() };
   }
 
   setTrackOffset(key: string, offset: string | null): void {

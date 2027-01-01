@@ -23,6 +23,7 @@ export interface MsgArgs {
   'prolink.sendBlocked': { names: string; code: string };
   'prolink.muteMac': { names: string };
   'prolink.muteWin': { names: string };
+  'prolink.muteLinux': { names: string };
   'prolink.trackType': { n: number; type: number };
   'prolink.trackSlot': { n: number; link: boolean };
   'prolink.noSource': { n: number; src: number };
@@ -38,6 +39,10 @@ export interface MsgArgs {
   'audio.missing': { detail: string };
   'audio.notFound': { id: number };
   'audio.tooFew': { name: string; n: number };
+  'audio.gone': { name: string };
+  'audio.busy': { name: string };
+  'audio.badRate': { name: string; rate: number };
+  'audio.lost': None;
   'bt.downloading': { pct: number | null };
   'bt.ready': None;
   'bt.removed': None;
@@ -92,7 +97,7 @@ export function renderMsg(m: Msg, d: MsgDict): string {
 }
 
 /** Messages signalés dans la barre du haut : aucune platine ne peut marcher tant que ce n'est pas réglé. */
-const ALERTS = new Set<MsgKey>(['iface.waiting', 'prolink.sendRefusedMac', 'prolink.sendBlocked', 'prolink.muteMac', 'prolink.muteWin', 'nfs.mount', 'rpc.refused']);
+const ALERTS = new Set<MsgKey>(['iface.waiting', 'prolink.sendRefusedMac', 'prolink.sendBlocked', 'prolink.muteMac', 'prolink.muteWin', 'prolink.muteLinux', 'nfs.mount', 'rpc.refused']);
 export const isAlert = (m: Msg | null): boolean => !!m && (ALERTS.has(m.k) || ('cause' in m.a && isAlert(m.a.cause)));
 
 /** Erreur à montrer à l'utilisateur. `message` (journaux) est en français. */

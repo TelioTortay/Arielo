@@ -98,10 +98,10 @@ function App() {
   );
 }
 
-// fenêtre Arielo sans barre de titre (Windows, macOS) : la barre du haut en tient lieu et accueille les boutons
+// fenêtre Arielo sans barre de titre (Windows, Linux, macOS) : la barre du haut en tient lieu et accueille les boutons
 // de fenêtre natifs. Dans un navigateur (lien sondier), rien ne change.
 const platform = window.axis?.platform;
-if (platform === 'win32' || platform === 'darwin') document.documentElement.classList.add(platform === 'win32' ? 'frame-win' : 'frame-mac');
+if (platform === 'win32' || platform === 'linux' || platform === 'darwin') document.documentElement.classList.add(platform === 'darwin' ? 'frame-mac' : 'frame-win');
 // plein écran : plus de boutons de fenêtre (macOS masque ses pastilles), la barre reprend toute la largeur
 window.axis?.onFullscreen?.((on) => document.documentElement.classList.toggle('fullscreen', on));
 

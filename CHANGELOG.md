@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 2.3.0
+
+- **Linux**: Arielo now runs on Linux, as a `.deb`, `.rpm`, `.flatpak` or `.AppImage`.
+- **Linux**: two audio drivers for the LTC, shared (PipeWire, or PulseAudio in stereo) and direct (ALSA). With PipeWire, channels are never mixed: each deck's LTC stays on its own channel, whatever the interface.
+- **Linux**: an unplugged audio interface is reported, then opened again as soon as it comes back.
+- **Quitting**: Arielo could stay open without a window for up to a minute after being closed, which kept the next launch waiting. It now quits at once.
+
 ## 2.2.0 — 31 décembre 2026
 
 - **Arielo devient un logiciel libre**, sous licence GPL v3, publié sur GitHub. Les licences des composants sont livrées avec l'app.

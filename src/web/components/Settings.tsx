@@ -3,7 +3,7 @@
 
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import type { AxisConfig, FrameRate, SourceMode } from '../../shared/types';
+import type { AudioApi, AudioDevice, AxisConfig, FrameRate, LinuxAudioApi, SourceMode } from '../../shared/types';
 import { normalizeTc, parseTc } from '../../shared/timecode';
 import { send, updateConfig, useAppState } from '../store';
 import { Group, NumberInput, Row, Select, TextInput, Toggle } from './ui';
@@ -265,9 +265,17 @@ function NetworkSection({ cfg }: { cfg: AxisConfig }) {
 
 // ---------------------------------------------------------------- timecode
 
+/** Arielo runs on Linux (not necessarily this browser): audio interfaces are chosen by name there. */
+const onLinux = (st: { audioApis: string[] }) => st.audioApis.includes('system');
+
+/** The audio interface chosen for the LTC, if it is there. */
+const ltcDevice = (st: { audioApis: string[]; audioDevices: AudioDevice[] }, { timecode: { ltc } }: AxisConfig) =>
+  st.audioDevices.find((d) => (onLinux(st) ? d.name === ltc.linuxDevice : d.id === ltc.deviceId));
+
 function TimecodeSection({ cfg }: { cfg: AxisConfig }) {
   const st = useAppState(USED);
   const tc = cfg.timecode;
+  const linux = onLinux(st);
   return (
     <>
       <Head title={T.common.timecode} sub={T.set.timecodeSub} />
@@ -314,17 +322,35 @@ function TimecodeSection({ cfg }: { cfg: AxisConfig }) {
           <Toggle on={tc.ltc.enabled} onChange={(v) => set((c) => (c.timecode.ltc.enabled = v))} />
         </Row>
         {st.audioApis.length > 0 && (
-          <Row label={T.set.audioApi} hint={T.set.audioApiHint}>
-            <Select value={tc.ltc.api} options={st.audioApis.map((a) => ({ value: a, label: T.set.audioApis[a] }))} onChange={(v) => set((c) => (c.timecode.ltc.api = v))} />
+          <Row label={T.set.audioApi} hint={linux ? T.set.audioApiHintLinux : T.set.audioApiHint}>
+            <Select
+              value={linux ? tc.ltc.linuxApi : tc.ltc.api}
+              options={st.audioApis.map((a) => ({ value: a, label: T.set.audioApis[a] }))}
+              onChange={(v) => set((c) => void (linux ? (c.timecode.ltc.linuxApi = v as LinuxAudioApi) : (c.timecode.ltc.api = v as AudioApi)))}
+            />
           </Row>
         )}
         <Row label={T.set.audio}>
-          <Select
-            wide
-            value={tc.ltc.deviceId}
-            options={[{ value: null, label: '—' }, ...st.audioDevices.map((d) => ({ value: d.id as number | null, label: T.set.audioOutputs(d.name, d.outputChannels) }))]}
-            onChange={(v) => set((c) => (c.timecode.ltc.deviceId = v))}
-          />
+          {linux ? (
+            <Select
+              wide
+              value={tc.ltc.linuxDevice}
+              options={[
+                { value: null, label: '—' },
+                ...st.audioDevices.map((d) => ({ value: d.name as string | null, label: T.set.audioOutputs(d.name, d.outputChannels) })),
+                // unplugged: still the one chosen, it is opened again when it comes back
+                ...(tc.ltc.linuxDevice !== null && !ltcDevice(st, cfg) ? [{ value: tc.ltc.linuxDevice, label: T.set.audioAbsent(tc.ltc.linuxDevice) }] : []),
+              ]}
+              onChange={(v) => set((c) => (c.timecode.ltc.linuxDevice = v))}
+            />
+          ) : (
+            <Select
+              wide
+              value={tc.ltc.deviceId}
+              options={[{ value: null, label: '—' }, ...st.audioDevices.map((d) => ({ value: d.id as number | null, label: T.set.audioOutputs(d.name, d.outputChannels) }))]}
+              onChange={(v) => set((c) => (c.timecode.ltc.deviceId = v))}
+            />
+          )}
         </Row>
         <Row label={T.set.sampleRate}>
           <Select
@@ -350,7 +376,7 @@ function TimecodeSection({ cfg }: { cfg: AxisConfig }) {
 function OutputsSection({ cfg }: { cfg: AxisConfig }) {
   const st = useAppState(USED);
   const fps = cfg.timecode.fps;
-  const device = st.audioDevices.find((d) => d.id === cfg.timecode.ltc.deviceId);
+  const device = ltcDevice(st, cfg);
   return (
     <>
       <Head title={T.set.outputs} sub={T.set.outputsSub} />

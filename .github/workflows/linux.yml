@@ -1,0 +1,125 @@
+# Linux packages (.deb, .rpm, .flatpak, .AppImage): built, installed on clean systems, and tested by running the
+# simulator and decoding the LTC of each deck. Called by the CI and by releases.
+name: Linux
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip # no CUDA libraries (300 MB, unused)
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Packaging tools (rpm, Flatpak and Flathub)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm flatpak flatpak-builder xvfb
+          # Ubuntu blocks unprivileged sandboxes by default, and flatpak-builder needs them
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist:linux
+      - run: xvfb-run -a npx electron scripts/check-app.cjs release/linux-unpacked/resources/app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arielo-linux
+          path: release/Arielo-*-linux-*
+          compression-level: 0
+          if-no-files-found: error
+      # the end-to-end test, for the other machines
+      - uses: actions/upload-artifact@v7
+        with:
+          name: e2e-linux
+          path: dist/tools/linux-e2e.js
+          retention-days: 1
+
+  # the installed app, its simulator and its LTC, into virtual audio outputs. PulseAudio: stereo only; PipeWire: every
+  # layout, up to 18 channels
+  play:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [deb, AppImage, flatpak]
+        sound: [pipewire]
+        include:
+          - package: deb
+            sound: pulseaudio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '*linux'
+          merge-multiple: true
+      - name: Virtual sound server and display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pulseaudio-utils xvfb dbus-x11
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          sudo install -d -m 700 -o "$(id -u)" "/run/user/$(id -u)"
+      - name: PulseAudio
+        if: matrix.sound == 'pulseaudio'
+        run: |
+          sudo apt-get install -y pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl info
+      - name: PipeWire
+        if: matrix.sound == 'pipewire'
+        run: |
+          sudo apt-get install -y pipewire pipewire-pulse pipewire-alsa pipewire-bin wireplumber
+          cat > sound.sh <<'EOF'
+          # one after the other: wireplumber gives up if PipeWire isn't there yet, and nothing gets connected
+          pipewire &
+          for i in $(seq 40); do [ -S "$XDG_RUNTIME_DIR/pipewire-0" ] && break; sleep 0.25; done
+          wireplumber & pipewire-pulse &
+          for i in $(seq 40); do pactl list short sinks 2>/dev/null | grep -q . && break; sleep 0.25; done
+          pactl info
+          pactl list short sinks | grep .
+          exec "$@"
+          EOF
+      - name: Install (deb)
+        if: matrix.package == 'deb'
+        run: |
+          sudo apt-get install -y ./Arielo-*.deb
+          echo "ARIELO=/opt/Arielo/arielo" >> "$GITHUB_ENV"
+      - name: Set up (AppImage)
+        if: matrix.package == 'AppImage'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get install -y ./Arielo-*.deb && sudo apt-get remove -y arielo # system libraries
+          chmod +x Arielo-*.AppImage
+          echo "ARIELO=$(ls "$PWD"/Arielo-*.AppImage)" >> "$GITHUB_ENV"
+      - name: Install (Flatpak)
+        if: matrix.package == 'flatpak'
+        run: |
+          sudo apt-get install -y flatpak
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive ./Arielo-*.flatpak
+          echo "ARIELO=flatpak run --user fr.arielo.app" >> "$GITHUB_ENV"
+      - run: dbus-run-session -- ${{ matrix.sound == 'pipewire' && 'bash sound.sh' || '' }} xvfb-run -a node linux-e2e.js $ARIELO
+
+  # the .rpm installs on Fedora, and the app finds all its libraries
+  rpm:
+    needs: build
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: arielo-linux
+      - run: dnf install -y ./Arielo-*.rpm
+      - run: |
+          ! ldd /opt/Arielo/arielo /opt/Arielo/resources/app/node_modules/audify/build/Release/audify.node | grep 'not found'
+          ELECTRON_RUN_AS_NODE=1 /opt/Arielo/arielo -e 'require("/opt/Arielo/resources/app/node_modules/audify"); console.log("audio module loaded")'

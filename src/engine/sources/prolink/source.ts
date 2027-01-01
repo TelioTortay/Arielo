@@ -173,7 +173,7 @@ export class ProlinkSource extends DeckSource {
       const mac = process.platform === 'darwin';
       const alert = sendFailed
         ? msg(mac ? 'prolink.sendRefusedMac' : 'prolink.sendBlocked', { names, code: this.sendError!.code })
-        : msg(mac ? 'prolink.muteMac' : 'prolink.muteWin', { names });
+        : msg(mac ? 'prolink.muteMac' : process.platform === 'linux' ? 'prolink.muteLinux' : 'prolink.muteWin', { names });
       const key = JSON.stringify(alert);
       if (key !== this.warnedMute) {
         this.warnedMute = key;

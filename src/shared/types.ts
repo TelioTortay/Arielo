@@ -201,6 +201,9 @@ export interface NetInterface {
 /** Pilote audio sous Windows. 'auto' : ASIO s'il voit une carte, sinon WASAPI, sinon DirectSound. */
 export const AUDIO_APIS = ['auto', 'asio', 'wasapi', 'ds'] as const;
 export type AudioApi = (typeof AUDIO_APIS)[number];
+/** Audio driver on Linux. 'system': PipeWire (or PulseAudio, in stereo), shared; 'alsa': the card itself, for Arielo alone. */
+export const LINUX_AUDIO_APIS = ['system', 'alsa'] as const;
+export type LinuxAudioApi = (typeof LINUX_AUDIO_APIS)[number];
 
 export interface AudioDevice {
   id: number;
@@ -245,7 +248,16 @@ export interface AxisConfig {
     useTrackOffsets: boolean;
     artnet: { enabled: boolean; target: string; port: number };
     /** deviceId : numéro propre au pilote choisi (remis à null quand le pilote change). */
-    ltc: { enabled: boolean; api: AudioApi; deviceId: number | null; sampleRate: number; levelDb: number };
+    ltc: {
+      enabled: boolean;
+      api: AudioApi;
+      deviceId: number | null;
+      /** Linux has its own choice: the interface is known by name (RtAudio's numbers aren't stable there). */
+      linuxApi: LinuxAudioApi;
+      linuxDevice: string | null;
+      sampleRate: number;
+      levelDb: number;
+    };
     outputs: Record<OutputId, TcOutputConfig>;
     trackOffsets: Record<string, string>;
   };
@@ -305,7 +317,7 @@ export type ServerMessage =
   | { t: 'analysis'; analysis: TrackAnalysis }
   | { t: 'config'; config: AxisConfig }
   | { t: 'status'; status: EngineStatus }
-  | { t: 'interfaces'; interfaces: NetInterface[]; audioDevices: AudioDevice[]; audioApis: AudioApi[] }
+  | { t: 'interfaces'; interfaces: NetInterface[]; audioDevices: AudioDevice[]; audioApis: (AudioApi | LinuxAudioApi)[] }
   | { t: 'tc'; outputs: TcOutputStatus[] }
   | { t: 'library'; library: Library };
 

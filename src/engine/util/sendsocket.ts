@@ -8,6 +8,9 @@ import { msg, MsgError } from '../../shared/i18n/messages';
  * plusieurs réseaux (Wi-Fi + câble direct vers une platine en 169.254.x.x), macOS envoyait par le mauvais
  * (EHOSTDOWN) : la platine ne recevait pas l'annonce. Lié à l'adresse de l'interface, l'envoi part par elle
  * (routage « scopé » de macOS, choix de l'interface par l'adresse source sous Windows).
+ *
+ * Linux routes by destination only: it works as long as the interfaces are on different networks (Wi-Fi and a direct
+ * cable, for example). With two interfaces on the same network, the system picks one: see `prolink.muteLinux`.
  */
 export function sendSocket(address: string, owned: dgram.Socket[], tag: string): Promise<dgram.Socket> {
   return new Promise((resolve, reject) => {

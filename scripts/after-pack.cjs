@@ -1,4 +1,5 @@
 // electron-builder, après l'assemblage et AVANT la signature : contrôle du contenu (scripts/app-content.cjs), puis
+// (Linux: audio module patched, see scripts/patch-audify.cjs, and software centers' page up to date)
 // pour l'app Mac, licences d'Electron et identifiant propre (LC_UUID) de l'exécutable principal.
 //
 // macOS reconnaît une app, pour l'autorisation « Réseau local » (macOS 15+), par l'UUID Mach-O de son
@@ -12,6 +13,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { checkAppContent, listFiles } = require('./app-content.cjs');
+const { AUDIFY, patchAudify } = require('./patch-audify.cjs');
 
 const LC_UUID = 0x1b;
 
@@ -58,6 +60,12 @@ function resources(context) {
 exports.default = async function afterPack(context) {
   const res = resources(context);
   checkAppContent(listFiles(path.join(res, 'app')), context.electronPlatformName);
+  if (context.electronPlatformName === 'linux') {
+    patchAudify(path.join(res, 'app', AUDIFY));
+    // the version shipped has to be described in the software centers' page
+    const { version } = context.packager.appInfo;
+    if (!fs.readFileSync('build/linux/fr.arielo.app.metainfo.xml', 'utf8').includes(`<release version="${version}"`)) throw new Error(`Version ${version} missing from build/linux/fr.arielo.app.metainfo.xml`);
+  }
   if (context.electronPlatformName !== 'darwin') return;
   // licences d'Electron et de Chromium (sous Windows, electron-builder les met lui-même à côté de l'app)
   const electron = path.dirname(require.resolve('electron/package.json'));

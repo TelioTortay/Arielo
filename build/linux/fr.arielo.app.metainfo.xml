@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>fr.arielo.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Arielo</name>
+  <summary>See what the DJ is about to play, and send timecode that follows the decks</summary>
+  <summary xml:lang="fr">Voir venir le prochain drop, et envoyer un timecode qui suit les platines</summary>
+  <developer id="fr.arielo">
+    <name>Télio Tortay</name>
+  </developer>
+  <description>
+    <p>Plug your computer into the players' network switch. Arielo shows every deck with its waveform, tells you how long until the drop, and sends timecode to your lighting desk or media server.</p>
+    <p xml:lang="fr">On branche son ordinateur sur le switch des platines. Arielo affiche chaque deck avec sa waveform, annonce dans combien de temps tombe le drop, et envoie le timecode à la console lumière ou au serveur vidéo.</p>
+    <p>Features:</p>
+    <p xml:lang="fr">Au programme :</p>
+    <ul>
+      <li>Decks: up to six players over Pro DJ Link, or TCNet, with titles, beat grids and waveforms</li>
+      <li xml:lang="fr">Les decks : jusqu'à six platines en Pro DJ Link, ou en TCNet, avec titres, grilles et waveforms</li>
+      <li>Structure: intro, breakdowns, builds and drops, with a countdown to the next one</li>
+      <li xml:lang="fr">La structure : intro, breakdowns, builds et drops, avec un compte à rebours jusqu'à la suite</li>
+      <li>Timecode: one per deck, as LTC on a multichannel interface and as Art-Net</li>
+      <li xml:lang="fr">Le timecode : un par deck, en LTC sur une interface multicanal et en Art-Net</li>
+      <li>A web page for the crew, on any phone or tablet</li>
+      <li xml:lang="fr">Une page web pour l'équipe, sur tout téléphone ou tablette</li>
+      <li>Local mode for your own files, and a simulator to try it without players</li>
+      <li xml:lang="fr">Un mode Local pour vos propres fichiers, et un simulateur pour essayer sans platines</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">fr.arielo.app.desktop</launchable>
+  <categories>
+    <category>AudioVideo</category>
+    <category>Audio</category>
+  </categories>
+  <keywords>
+    <keyword>timecode</keyword>
+    <keyword>LTC</keyword>
+    <keyword>Art-Net</keyword>
+    <keyword>CDJ</keyword>
+    <keyword>DJ</keyword>
+    <keyword>Pro DJ Link</keyword>
+    <keyword>TCNet</keyword>
+    <keyword>lighting</keyword>
+  </keywords>
+  <branding>
+    <color type="primary" scheme_preference="light">#c9bdff</color>
+    <color type="primary" scheme_preference="dark">#1c1442</color>
+  </branding>
+  <url type="homepage">https://github.com/TelioTortay/Arielo</url>
+  <url type="bugtracker">https://github.com/TelioTortay/Arielo/issues</url>
+  <url type="vcs-browser">https://github.com/TelioTortay/Arielo</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Four decks, the structure of the track and the timecode</caption>
+      <caption xml:lang="fr">Quatre decks, la structure du morceau et le timecode</caption>
+      <image type="source">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/arielo.png</image>
+      <image type="source" xml:lang="fr">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/fr/arielo.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>One timecode per deck, with its LTC channel and its offset</caption>
+      <caption xml:lang="fr">Un timecode par deck, avec son canal LTC et son offset</caption>
+      <image type="source">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/outputs.png</image>
+      <image type="source" xml:lang="fr">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/fr/sorties.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Local mode, with an offset for each track</caption>
+      <caption xml:lang="fr">Le mode Local, avec un offset par morceau</caption>
+      <image type="source">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/local-mode.png</image>
+      <image type="source" xml:lang="fr">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/fr/mode-local.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The crew follows the decks from a phone</caption>
+      <caption xml:lang="fr">L'équipe suit les decks depuis un téléphone</caption>
+      <image type="source">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/phone.png</image>
+      <image type="source" xml:lang="fr">https://raw.githubusercontent.com/TelioTortay/Arielo/main/docs/images/fr/telephone.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="2.3.0" date="2027-01-02">
+      <url type="details">https://github.com/TelioTortay/Arielo/releases/tag/v2.3.0</url>
+      <description>
+        <p>Arielo now runs on Linux.</p>
+        <p xml:lang="fr">Arielo tourne maintenant sous Linux.</p>
+        <ul>
+          <li>LTC through PipeWire, PulseAudio or ALSA, each deck on its own channel</li>
+          <li xml:lang="fr">LTC par PipeWire, PulseAudio ou ALSA, chaque deck sur son propre canal</li>
+          <li>Arielo quits at once when its window is closed</li>
+          <li xml:lang="fr">Arielo se ferme tout de suite avec sa fenêtre</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

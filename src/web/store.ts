@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'preact/hooks';
 import type {
-  AudioApi, AudioDevice,
+  AudioApi, AudioDevice, LinuxAudioApi,
   AxisConfig,
   ClientMessage,
   DeckState,
@@ -64,8 +64,8 @@ export interface AppState {
   status: EngineStatus | null;
   interfaces: NetInterface[];
   audioDevices: AudioDevice[];
-  /** Pilotes audio au choix (Windows) ; vide ailleurs. */
-  audioApis: AudioApi[];
+  /** Audio drivers to choose from (Windows, Linux); empty on Mac. */
+  audioApis: (AudioApi | LinuxAudioApi)[];
   tc: TcOutputStatus[];
   analyses: Record<string, TrackAnalysis>;
   /** Deck épinglé dans le panneau Key Points (null = suit le master). */

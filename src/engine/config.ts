@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseTc } from '../shared/timecode';
-import { AUDIO_APIS, type AxisConfig, type TcOutputConfig } from '../shared/types';
+import { AUDIO_APIS, LINUX_AUDIO_APIS, type AxisConfig, type TcOutputConfig } from '../shared/types';
 
 function defaultOutput(i: number): TcOutputConfig {
   return {
@@ -25,7 +25,7 @@ export function defaultConfig(): AxisConfig {
       whenPaused: 'stop',
       useTrackOffsets: true,
       artnet: { enabled: false, target: 'broadcast', port: 6454 },
-      ltc: { enabled: false, api: 'auto', deviceId: null, sampleRate: 48000, levelDb: -12 },
+      ltc: { enabled: false, api: 'auto', deviceId: null, linuxApi: 'system', linuxDevice: null, sampleRate: 48000, levelDb: -12 },
       outputs,
       trackOffsets: {},
     },
@@ -73,6 +73,8 @@ export function sanitizeConfig(c: AxisConfig): AxisConfig {
   if (tc.whenPaused !== 'stop' && tc.whenPaused !== 'freeze') tc.whenPaused = d.timecode.whenPaused;
   tc.artnet.port = int(tc.artnet.port, 1, 65535, d.timecode.artnet.port);
   if (!AUDIO_APIS.includes(tc.ltc.api)) tc.ltc.api = d.timecode.ltc.api;
+  if (!LINUX_AUDIO_APIS.includes(tc.ltc.linuxApi)) tc.ltc.linuxApi = d.timecode.ltc.linuxApi;
+  if (typeof tc.ltc.linuxDevice !== 'string') tc.ltc.linuxDevice = null;
   tc.ltc.sampleRate = int(tc.ltc.sampleRate, 8000, 384000, d.timecode.ltc.sampleRate);
   tc.ltc.levelDb = Math.min(0, Math.max(-60, tc.ltc.levelDb));
   if (tc.ltc.deviceId !== null && typeof tc.ltc.deviceId !== 'number') tc.ltc.deviceId = null;
@@ -116,6 +118,7 @@ export class ConfigStore {
     // autre pilote audio : les numéros de cartes ne désignent plus les mêmes
     const ltc = this.config.timecode.ltc;
     if (ltc.api !== before.api && ltc.deviceId === before.deviceId) ltc.deviceId = null;
+    if (ltc.linuxApi !== before.linuxApi && ltc.linuxDevice === before.linuxDevice) ltc.linuxDevice = null;
     // anciennes clés (v0.1 : une case par source)
     const s = this.config.sources as AxisConfig['sources'] & Record<string, unknown>;
     for (const k of ['prolink', 'tcnet', 'simulator']) delete s[k];

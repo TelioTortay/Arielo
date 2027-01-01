@@ -1,4 +1,4 @@
-# Types et autotests, sur les deux systèmes, quand le code change (pas pour la documentation).
+# Types and self-tests on the three systems, and Linux packages built and tried, when the code changes (not for the docs).
 name: CI
 
 on:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -30,6 +30,12 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+        env:
+          ONNXRUNTIME_NODE_INSTALL: skip # Linux: no CUDA libraries (300 MB, unused)
       - run: npm run typecheck
       - run: npm test
       - run: npx electron scripts/check-app.cjs .
+        if: runner.os != 'Linux' # Linux: checked on the built app (linux.yml)
+
+  linux:
+    uses: ./.github/workflows/linux.yml
