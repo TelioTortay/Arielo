@@ -1,10 +1,11 @@
 // Calcul et diffusion du timecode de chaque output (decks 1..6 + master) en Art-Net et/ou LTC.
 
-import type { AxisConfig, DeckState, NetInterface, OutputId, TcOutputStatus } from '../../shared/types';
-import { formatTc, framesToTc, msToFrames, parseTc, positionToTc, tcToFrames, type Timecode } from '../../shared/timecode';
+import type { AxisConfig, DeckState, FrameRate, NetInterface, OutputId, TcOutputStatus } from '../../shared/types';
+import { formatTc, framesToTc, msToFrames, parseTc, positionToTc, realFps, tcToFrames, type Timecode } from '../../shared/timecode';
 import { now, positionAt } from '../util/clock';
 import { ArtnetSender } from './artnet';
 import { AudioOutput, audioAvailable, LINUX, linuxOutput, refreshAudioDevices } from './audio';
+import { steadyFrame } from './linux';
 import { isTransient, LinuxOutput } from './linuxOutput';
 import { LtcGenerator } from './ltc';
 import { msg, msgOf, type Msg } from '../../shared/i18n/messages';
@@ -15,6 +16,8 @@ interface Resolved {
   deck: DeckState | null;
   tc: Timecode | null;
   frame: number;
+  /** Same, with its fraction. */
+  exact: number;
   running: boolean;
   send: boolean;
 }
@@ -145,12 +148,13 @@ export class TimecodeEngine {
   resolve(id: OutputId, at: number, decks = this.getDecks()): Resolved {
     const cfg = this.getConfig().timecode;
     const deck = this.deckFor(id, decks);
-    if (!deck || !deck.online || !deck.track) return { deck, tc: null, frame: -1, running: false, send: false };
+    if (!deck || !deck.online || !deck.track) return { deck, tc: null, frame: -1, exact: -1, running: false, send: false };
     const pos = positionAt(deck, at);
     const off = parseTc(this.offsetFor(id, deck), cfg.fps) ?? { h: 0, m: 0, s: 0, f: 0 };
+    const exact = tcToFrames(off, cfg.fps) + (Math.max(0, pos) * realFps(cfg.fps)) / 1000;
     const frame = tcToFrames(off, cfg.fps) + msToFrames(Math.max(0, pos), cfg.fps);
     const running = deck.rate > 0;
-    return { deck, tc: framesToTc(frame, cfg.fps), frame, running, send: running || cfg.whenPaused === 'freeze' };
+    return { deck, tc: framesToTc(frame, cfg.fps), frame, exact, running, send: running || cfg.whenPaused === 'freeze' };
   }
 
   private artnetTick(): void {
@@ -183,10 +187,7 @@ export class TimecodeEngine {
     let bufferTime = 0;
     const gens = ids.map((id) => ({
       channel: cfg.outputs[id].ltcChannel ?? 0,
-      gen: new LtcGenerator(sr, cfg.fps, amp, (i) => {
-        const r = this.resolve(id, bufferTime + (i / sr) * 1000);
-        return r.send ? r.tc : null;
-      }),
+      gen: new LtcGenerator(sr, cfg.fps, amp, this.ltcSource(cfg.fps, (i) => this.resolve(id, bufferTime + (i / sr) * 1000))),
     }));
     const render = (buf: Float32Array, ch: number, frames: number, playout: number) => {
       bufferTime = playout;
@@ -194,6 +195,20 @@ export class TimecodeEngine {
     };
     this.audio = LINUX ? linuxOutput(cfg.ltc, channels, render, now) : new AudioOutput(cfg.ltc.api, cfg.ltc.deviceId!, channels, sr, render, now);
     this.audio.start();
+  }
+
+  /** Timecode of each LTC frame. On Linux the playout time wavers by a few ms (PulseAudio above all): see steadyFrame. */
+  private ltcSource(fps: FrameRate, at: (sampleIndex: number) => Resolved): (sampleIndex: number) => Timecode | null {
+    let last: number | null = null;
+    return (i) => {
+      const r = at(i);
+      if (!LINUX || !r.send || !r.running) {
+        last = null;
+        return r.send ? r.tc : null;
+      }
+      last = steadyFrame(last, r.exact, r.frame);
+      return framesToTc(last, fps);
+    };
   }
 
   status(): TcOutputStatus[] {

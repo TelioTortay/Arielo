@@ -20,7 +20,7 @@ import { buildArtTimecode } from '../engine/timecode/artnet';
 import { LtcGenerator } from '../engine/timecode/ltc';
 import { decodeLtc } from './ltcDecode';
 import { apiCode, audioApis } from '../engine/timecode/audio';
-import { alsaChannelMap, alsaNames, parseAlsa, parsePwDump, PlayoutClock, pwStreamProps, StreamWatch } from '../engine/timecode/linux';
+import { alsaChannelMap, alsaNames, parseAlsa, parsePwDump, PlayoutClock, pwStreamProps, steadyFrame, StreamWatch } from '../engine/timecode/linux';
 import { ConfigStore } from '../engine/config';
 import { dbPlayerNumbers } from '../engine/media/dbserver';
 import { sameTrack } from '../engine/media/library';
@@ -305,6 +305,24 @@ console.log('Linux audio');
     while (spin < 5000 && w.block((t += 0.01))) spin++;
     assert.ok(spin < 200, `${spin} blocks`);
     assert.ok(!w.stalled(t + 100) && w.stalled(t + 3000));
+  });
+  test('LTC: a wavering clock repeats no frame, a jump in the track is followed at once', () => {
+    for (let phase = 0; phase < 1; phase += 0.05) {
+      let last: number | null = null;
+      const send = (x: number) => (last = steadyFrame(last, x, Math.floor(x)));
+      const first = send(100 + phase);
+      for (let i = 1; i < 500; i++) assert.equal(send(100 + phase + i + 0.25 * Math.sin(i / 3)), first + i);
+      assert.equal(send(5000.5), 5000);
+      assert.equal(send(20.5), 20);
+    }
+    // a deck 2% faster: one frame skipped now and then, never repeated, never far
+    let last: number | null = null;
+    for (let i = 0; i < 1000; i++) {
+      const before: number | null = last;
+      last = steadyFrame(last, i * 1.02, Math.floor(i * 1.02));
+      assert.ok(before === null || last - before === 1 || last - before === 2);
+      assert.ok(Math.abs(last + 0.5 - i * 1.02) < 0.9);
+    }
   });
   test('LTC clock: a late thread changes nothing, a real stop of the sound is caught up once', () => {
     const c = new PlayoutClock();

@@ -288,3 +288,16 @@ export class PlayoutClock {
     return at;
   }
 }
+
+/** How far the position may stray from the expected frame before the LTC follows it (frames). */
+const FRAME_MARGIN = 0.35;
+
+/**
+ * Frame to send after `last`. An LTC frame can begin right where the track goes from one frame to the next: there, a
+ * clock wavering by a few ms would repeat a frame, then skip one, over and over. So the count goes on as long as the
+ * position agrees with it, within a margin. `exact` is the position in frames, `frame` the one it falls in.
+ */
+export function steadyFrame(last: number | null, exact: number, frame: number): number {
+  const next = last === null ? frame : last + 1;
+  return exact >= next - FRAME_MARGIN && exact < next + 1 + FRAME_MARGIN ? next : frame;
+}
