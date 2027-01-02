@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 2.3.0
+## 2.3.0 — January 2, 2027
 
 - **Linux**: Arielo now runs on Linux, as a `.deb`, `.rpm`, `.flatpak` or `.AppImage`.
 - **Linux**: two audio drivers for the LTC, shared (PipeWire, or PulseAudio in stereo) and direct (ALSA). With PipeWire, channels are never mixed: each deck's LTC stays on its own channel, whatever the interface.
